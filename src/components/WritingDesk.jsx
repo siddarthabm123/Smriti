@@ -9,6 +9,7 @@ import {
   Wand2,
   Loader2,
   PanelRightOpen,
+  FlaskConical,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QUICK_CHIPS } from '../data/seedEntries';
@@ -23,17 +24,17 @@ function getGreeting() {
 
 function detectLiveMood(text) {
   const lower = text.toLowerCase();
-  if (!text.trim()) return { label: 'Awaiting thoughts', color: '#9CA3AF' };
+  if (!text.trim()) return { label: 'Awaiting thoughts', color: '#9CA3AF', bg: 'rgba(156,163,175,0.1)' };
   if (/breakthrough|solved|fixed|excited|energized|pr|personal best|inspired/.test(lower)) {
-    return { label: 'Energized & Focused', color: '#F5B742' };
+    return { label: 'Energized & Focused', color: '#F5B742', bg: 'rgba(245,183,66,0.12)' };
   }
   if (/calm|coffee|peace|reset|grateful|grounded/.test(lower)) {
-    return { label: 'Calm & Grounded', color: '#4ECDC4' };
+    return { label: 'Calm & Grounded', color: '#4ECDC4', bg: 'rgba(78,205,196,0.12)' };
   }
   if (/drained|tired|exhausted|stuck|429|frustrating|late|fatigue/.test(lower)) {
-    return { label: 'Low Energy / Strained', color: '#FF6B6B' };
+    return { label: 'Low Energy / Strained', color: '#FF6B6B', bg: 'rgba(255,107,107,0.12)' };
   }
-  return { label: 'Reflective & Steady', color: '#4ECDC4' };
+  return { label: 'Reflective & Steady', color: '#4ECDC4', bg: 'rgba(78,205,196,0.12)' };
 }
 
 export default function WritingDesk({
@@ -58,12 +59,23 @@ export default function WritingDesk({
     : 0;
   const liveMood = detectLiveMood(draft.content);
 
-  const todayFormatted = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const entryDateFormatted = (() => {
+    if (draft.date) {
+      const [y, m, d] = draft.date.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+    return new Date().toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  })();
 
   useEffect(() => {
     return () => {
@@ -114,7 +126,6 @@ export default function WritingDesk({
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      // Graceful fallback for browsers without Web Speech API
       setVoiceFallbackOpen(true);
       return;
     }
@@ -162,38 +173,40 @@ export default function WritingDesk({
     }
   };
 
-  const handleLoadSampleDump = () => {
+  const handleLoadSampleRawDump = () => {
     onChangeDraft({
       ...draft,
-      title: 'Evening Build Session & Gen AI Demo Prep',
-      chips: ['Coding', 'Study', 'Idea'],
-      content: `Spent two focused hours refining the Smriti dual-mode AI pipeline and testing the Recharts mood trend graph. Everything renders smoothly with zero console errors.
-
-Also reviewed my notes on Retrieval-Augmented Generation (RAG) chunking strategies for tomorrow's viva. Feeling energized about how clean the Warm Dusk palette looks on desktop and mobile.
-
-Need to export the Weekly Digest as a printable PDF and double-check the Gemini API key toggle in Settings.`,
+      title: 'Messy Thursday — RAG Pipeline, Gym & Viva Prep',
+      chips: ['Coding', 'Study', 'Fitness'],
+      content: `- spent ~3 hrs debugging why the cosine similarity search kept returning random paragraphs, realized i forgot to L2-normalize vectors before dot product!! finally fixed it at 5pm
+- skipped lunch because of back-to-back compiler lab, felt super drained around 6pm ngl
+- forced myself to do a 35 min run + cold shower -> total mental reset, energy came right back
+- coffee with Aarav, sketched the dark-mode editorial layout & decided on Instrument Serif
+- note to self: never stack heavy paper reading right after 3hr labs
+- todo: finish CIA-3 presentation slides tomorrow morning, email Prof. Nair about dataset rubric, and test localStorage JSON export`,
     });
   };
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col h-full overflow-y-auto px-5 sm:px-8 lg:px-12 py-8">
-      {/* Top Editorial Greeting */}
+    <div className="flex-1 min-w-0 flex flex-col h-full overflow-y-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-8">
       <div className="max-w-3xl w-full mx-auto">
-        <div className="flex items-center justify-between gap-4 mb-2">
+        {/* Top Editorial Meta Row */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <span className="font-mono text-xs uppercase tracking-widest text-[#9CA3AF]">
-            {todayFormatted}
+            {entryDateFormatted}
           </span>
           <div className="flex items-center gap-2">
             <button
-              onClick={handleLoadSampleDump}
-              className="text-xs font-mono px-2.5 py-1 rounded-lg border border-[#262B36] text-[#9CA3AF] hover:text-[#F5B742] hover:border-[#F5B742]/40 transition-colors"
-              title="Insert a realistic sample entry"
+              onClick={handleLoadSampleRawDump}
+              className="flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-[#171A21] border border-[#262B36] text-[#F5B742] hover:border-[#F5B742]/50 hover:bg-[#1D212B] transition-all"
+              title="Load a messy daily brain-dump to test AI summarisation"
             >
-              + Sample Note
+              <FlaskConical className="w-3.5 h-3.5" />
+              <span>Try Sample Raw Dump</span>
             </button>
             <button
               onClick={onOpenMobileDrawer}
-              className="xl:hidden flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg bg-[#171A21] border border-[#262B36] text-[#F5B742]"
+              className="xl:hidden flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-[#171A21] border border-[#262B36] text-[#4ECDC4]"
             >
               <PanelRightOpen className="w-3.5 h-3.5" />
               AI Drawer
@@ -204,7 +217,7 @@ Need to export the Weekly Digest as a printable PDF and double-check the Gemini 
         <h1 className="font-serif text-3xl sm:text-4xl text-[#F3F4F6] tracking-tight mb-2">
           {getGreeting()}, {settings.userName || 'Friend'}.
         </h1>
-        <p className="text-sm text-[#9CA3AF] mb-7">
+        <p className="text-sm text-[#9CA3AF] mb-6 sm:mb-7 leading-relaxed">
           {settings.dailyPrompt}
         </p>
 
@@ -253,31 +266,48 @@ Need to export the Weekly Digest as a printable PDF and double-check the Gemini 
         </div>
 
         {/* Distraction-Free Writing Surface */}
-        <div className="editorial-card p-5 sm:p-6 mb-5 focus-within:border-[#F5B742]/50">
+        <div className="editorial-card p-4 sm:p-6 mb-5 focus-within:border-[#F5B742]/50">
           <textarea
             value={draft.content}
             onChange={(e) =>
               onChangeDraft({ ...draft, content: e.target.value })
             }
-            rows={13}
+            rows={12}
             placeholder="Write freely, paste messy bullet points, or tap the mic for a Voice Quick Dump..."
-            className="w-full bg-transparent text-[#F3F4F6] placeholder-[#9CA3AF]/40 text-[15px] leading-relaxed resize-y focus:outline-none min-h-[260px]"
+            className="w-full bg-transparent text-[#F3F4F6] placeholder-[#9CA3AF]/40 text-[15px] leading-relaxed resize-y focus:outline-none min-h-[240px]"
           />
 
           {/* Bottom Desk Telemetry & Actions */}
           <div className="pt-4 mt-4 border-t border-[#262B36] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-4 text-xs">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
               <span className="font-mono text-[#9CA3AF] flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5" />
                 {wordCount} words
               </span>
-              <span className="flex items-center gap-1.5 text-[#9CA3AF]">
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: liveMood.color }}
-                />
-                <span className="font-mono text-[11px]">{liveMood.label}</span>
-              </span>
+
+              {/* Distinct Animated Live Mood Pill */}
+              <AnimatePresence mode="wait">
+                <motion.span
+                  key={liveMood.label}
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.94 }}
+                  transition={{ duration: 0.18 }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border font-mono text-[11px]"
+                  style={{
+                    color: liveMood.color,
+                    backgroundColor: liveMood.bg,
+                    borderColor: `${liveMood.color}44`,
+                  }}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: liveMood.color }}
+                  />
+                  {liveMood.label}
+                </motion.span>
+              </AnimatePresence>
+
               {voiceStatus && (
                 <span className="font-mono text-[11px] text-[#F5B742]">
                   {voiceStatus}
@@ -285,7 +315,7 @@ Need to export the Weekly Digest as a printable PDF and double-check the Gemini 
               )}
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Voice / Quick Dump Mic Button */}
               <button
                 onClick={handleMicClick}
@@ -326,7 +356,7 @@ Need to export the Weekly Digest as a printable PDF and double-check the Gemini 
                 )}
               </button>
 
-              {/* Quick Summarize Trigger (also in drawer) */}
+              {/* Quick Summarize Trigger on mobile/tablet */}
               <button
                 onClick={onGenerateSummary}
                 disabled={isSummarizing || draft.content.trim().length < 12}

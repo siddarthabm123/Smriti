@@ -71,7 +71,7 @@ export default function NavRail({
                   onSelectTab(item.id);
                   setMobileOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all relative ${
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors relative ${
                   active
                     ? 'text-[#F3F4F6] bg-[#1D212B] border border-[#262B36]'
                     : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#171A21] border border-transparent'
@@ -80,15 +80,23 @@ export default function NavRail({
                 {active && (
                   <motion.span
                     layoutId="nav-active-pill"
+                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
                     className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#F5B742]"
                   />
                 )}
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    active ? 'text-[#F5B742]' : 'text-[#9CA3AF]'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? 'text-[#F5B742]' : 'text-[#9CA3AF]'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.id === 'search' && (
+                  <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#0F1115] border border-[#262B36] text-[#9CA3AF]">
+                    ⌘K
+                  </kbd>
+                )}
               </button>
             );
           })}
@@ -97,7 +105,13 @@ export default function NavRail({
 
       {/* Bottom Engine Status */}
       <div className="px-2 space-y-3">
-        <div className="p-3 rounded-xl bg-[#171A21] border border-[#262B36]">
+        <button
+          onClick={() => {
+            onSelectTab('settings');
+            setMobileOpen(false);
+          }}
+          className="w-full text-left p-3 rounded-xl bg-[#171A21] border border-[#262B36] hover:border-[#F5B742]/40 transition-colors"
+        >
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-mono text-[10px] uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
               <Cpu className="w-3 h-3" /> AI Engine
@@ -114,7 +128,7 @@ export default function NavRail({
           <p className="font-mono text-[11px] text-[#9CA3AF] mt-1">
             {entryCount} entries indexed
           </p>
-        </div>
+        </button>
       </div>
     </div>
   );
@@ -133,15 +147,21 @@ export default function NavRail({
           </button>
           <span className="font-serif text-xl text-[#F3F4F6]">Smriti</span>
         </div>
-        <span
-          className={`font-mono text-[11px] px-2.5 py-1 rounded-full border ${
+        <button
+          onClick={() => onSelectTab('settings')}
+          className={`font-mono text-[11px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
             isLive
               ? 'text-[#4ECDC4] border-[#4ECDC4]/30 bg-[#4ECDC4]/10'
               : 'text-[#F5B742] border-[#F5B742]/30 bg-[#F5B742]/10'
           }`}
         >
-          {isLive ? 'LIVE' : 'DEMO'}
-        </span>
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              isLive ? 'bg-[#4ECDC4]' : 'bg-[#F5B742]'
+            }`}
+          />
+          {isLive ? 'Live Mode' : 'Demo Mode Active'}
+        </button>
       </div>
 
       {/* Desktop Left Rail */}

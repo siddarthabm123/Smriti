@@ -19,6 +19,7 @@ import {
   Clock,
   Award,
   Loader2,
+  ArrowUpRight,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
@@ -43,7 +44,12 @@ const PRESET_QUESTIONS = [
   'What tasks are still pending?',
 ];
 
-export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }) {
+export default function BentoDashboard({
+  entries,
+  settings,
+  onOpenWeeklyDigest,
+  onOpenEntry,
+}) {
   const [question, setQuestion] = useState('');
   const [qaResult, setQaResult] = useState(null);
   const [qaLoading, setQaLoading] = useState(false);
@@ -83,7 +89,6 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
     const byDate = {};
     entries.forEach((e) => {
       const energy = e.summary?.energyScore || 7;
-      // Derive a smooth mood proxy from energy + positive/calm mood
       const moodBoost = /energized|inspired|calm|vital/i.test(e.summary?.mood || '') ? 1 : 0;
       byDate[e.date] = {
         energy,
@@ -163,8 +168,15 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
     }
   };
 
+  const handleCitationClick = (sourceId) => {
+    const target = entries.find((e) => e.id === sourceId);
+    if (target && onOpenEntry) {
+      onOpenEntry(target);
+    }
+  };
+
   return (
-    <div className="flex-1 overflow-y-auto px-5 sm:px-8 lg:px-10 py-8">
+    <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-8">
       <div className="max-w-6xl mx-auto">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-7">
           <div>
@@ -190,7 +202,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="lg:col-span-7 editorial-card p-6 flex flex-col justify-between"
+            className="lg:col-span-7 editorial-card p-5 sm:p-6 flex flex-col justify-between min-w-0"
           >
             <div>
               <div className="flex items-center justify-between mb-3">
@@ -244,7 +256,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 }}
-            className="lg:col-span-5 editorial-card p-6"
+            className="lg:col-span-5 editorial-card p-5 sm:p-6 min-w-0"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="font-mono text-[11px] uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
@@ -252,8 +264,8 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
               </span>
               <span className="font-mono text-[11px] text-[#9CA3AF]">Hours</span>
             </div>
-            <div className="h-48 w-full">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-48 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <PieChart>
                   <Pie
                     data={timeData}
@@ -304,7 +316,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="lg:col-span-8 editorial-card p-6"
+            className="lg:col-span-8 editorial-card p-5 sm:p-6 min-w-0"
           >
             <div className="flex items-center justify-between mb-4">
               <span className="font-mono text-[11px] uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
@@ -319,8 +331,8 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
                 </span>
               </div>
             </div>
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-60 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <LineChart data={trendData}>
                   <CartesianGrid stroke="#262B36" strokeDasharray="3 3" vertical={false} />
                   <XAxis
@@ -373,7 +385,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15 }}
-            className="lg:col-span-4 editorial-card p-6"
+            className="lg:col-span-4 editorial-card p-5 sm:p-6 min-w-0"
           >
             <span className="font-mono text-[11px] uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5 mb-4">
               <Flame className="w-3.5 h-3.5 text-[#FF6B6B]" /> Habits & Streaks
@@ -406,7 +418,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className="lg:col-span-12 editorial-card p-6"
+            className="lg:col-span-12 editorial-card p-5 sm:p-6 min-w-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div>
@@ -414,7 +426,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
                   <Sparkles className="w-3.5 h-3.5" /> Ask My Diary (RAG Memory)
                 </span>
                 <p className="text-xs text-[#9CA3AF] mt-1">
-                  Query your saved journal entries in natural language.
+                  Query your saved journal entries with clickable source citations.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -435,7 +447,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
                 e.preventDefault();
                 handleAsk();
               }}
-              className="flex gap-2.5"
+              className="flex flex-col sm:flex-row gap-2.5"
             >
               <input
                 type="text"
@@ -447,7 +459,7 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
               <button
                 type="submit"
                 disabled={qaLoading || !question.trim()}
-                className="px-4 py-2.5 rounded-xl bg-[#F5B742] text-[#0F1115] font-semibold text-xs flex items-center gap-2 hover:bg-[#f7c564] disabled:opacity-40 transition-colors"
+                className="px-4 py-2.5 rounded-xl bg-[#F5B742] text-[#0F1115] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#f7c564] disabled:opacity-40 transition-colors shrink-0"
               >
                 {qaLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -458,27 +470,39 @@ export default function BentoDashboard({ entries, settings, onOpenWeeklyDigest }
               </button>
             </form>
 
-            {qaResult && (
-              <div className="mt-4 p-4 rounded-xl bg-[#0F1115]/90 border border-[#262B36]">
-                <p className="text-sm text-[#F3F4F6] whitespace-pre-line leading-relaxed">
-                  {qaResult.answer}
-                </p>
-                {qaResult.sources?.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[#262B36]">
-                    <span className="font-mono text-[10px] uppercase text-[#9CA3AF]">
-                      Grounded in:
-                    </span>
-                    {qaResult.sources.map((s) => (
-                      <span
-                        key={s.id}
-                        className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#171A21] border border-[#262B36] text-[#4ECDC4]"
-                      >
-                        {formatReadableDate(s.date)} — {s.title}
-                      </span>
-                    ))}
-                  </div>
-                )}
+            {qaLoading ? (
+              <div className="mt-4 p-4 rounded-xl bg-[#0F1115]/90 border border-[#262B36] space-y-2.5">
+                <div className="h-3.5 w-3/4 rounded skeleton-shimmer" />
+                <div className="h-3.5 w-full rounded skeleton-shimmer" />
+                <div className="h-3.5 w-2/3 rounded skeleton-shimmer" />
               </div>
+            ) : (
+              qaResult && (
+                <div className="mt-4 p-4 rounded-xl bg-[#0F1115]/90 border border-[#262B36]">
+                  <p className="text-sm text-[#F3F4F6] whitespace-pre-line leading-relaxed">
+                    {qaResult.answer}
+                  </p>
+                  {qaResult.sources?.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[#262B36]">
+                      <span className="font-mono text-[10px] uppercase text-[#9CA3AF]">
+                        Grounded Citations:
+                      </span>
+                      {qaResult.sources.map((s) => (
+                        <button
+                          key={s.id}
+                          onClick={() => handleCitationClick(s.id)}
+                          className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[#171A21] border border-[#262B36] text-[#4ECDC4] hover:border-[#4ECDC4] hover:bg-[#4ECDC4]/10 transition-colors inline-flex items-center gap-1"
+                          title={`Jump to "${s.title}"`}
+                        >
+                          <span>[{formatReadableDate(s.date)}]</span>
+                          <span className="hidden sm:inline text-[#9CA3AF]">· {s.title}</span>
+                          <ArrowUpRight className="w-3 h-3" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
             )}
           </motion.div>
         </div>

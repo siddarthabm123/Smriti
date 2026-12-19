@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Cpu,
   KeyRound,
@@ -8,12 +8,24 @@ import {
   User,
   Eye,
   EyeOff,
+  Download,
+  Upload,
+  Database,
 } from 'lucide-react';
 
-export default function SettingsView({ settings, onUpdateSettings, onResetDemoData }) {
+export default function SettingsView({
+  settings,
+  entries,
+  weeklyDigest,
+  onUpdateSettings,
+  onImportBackup,
+  onResetDemoData,
+}) {
   const [showKey, setShowKey] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [resetNotice, setResetNotice] = useState(false);
+  const [backupStatus, setBackupStatus] = useState('');
+  const fileInputRef = useRef(null);
 
   const handleChange = (patch) => {
     onUpdateSettings({ ...settings, ...patch });
@@ -27,8 +39,55 @@ export default function SettingsView({ settings, onUpdateSettings, onResetDemoDa
     setTimeout(() => setResetNotice(false), 2500);
   };
 
+  const handleExportJson = () => {
+    const payload = {
+      app: 'Smriti',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      entries,
+      weeklyDigest,
+      settings: {
+        ...settings,
+        geminiApiKey: '', // Omit secret key from backup file for safety
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smriti-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupStatus('Exported full local backup (.json)');
+    setTimeout(() => setBackupStatus(''), 3000);
+  };
+
+  const handleImportJson = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (!Array.isArray(parsed.entries)) {
+          throw new Error('Invalid backup format: missing entries array.');
+        }
+        onImportBackup(parsed);
+        setBackupStatus(`Imported ${parsed.entries.length} entries successfully`);
+      } catch (err) {
+        setBackupStatus(err.message || 'Failed to parse JSON backup');
+      } finally {
+        e.target.value = '';
+        setTimeout(() => setBackupStatus(''), 3500);
+      }
+    };
+    reader.readAsText(file);
+  };
+
   return (
-    <div className="flex-1 overflow-y-auto px-5 sm:px-8 lg:px-10 py-8">
+    <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-8">
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-end justify-between">
           <div>
@@ -47,7 +106,7 @@ export default function SettingsView({ settings, onUpdateSettings, onResetDemoDa
         </div>
 
         {/* Dual-Mode AI Engine */}
-        <div className="editorial-card p-6 space-y-5">
+        <div className="editorial-card p-5 sm:p-6 space-y-5">
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-[#F5B742]" />
             <h2 className="font-serif text-2xl text-[#F3F4F6]">
@@ -147,7 +206,7 @@ export default function SettingsView({ settings, onUpdateSettings, onResetDemoDa
         </div>
 
         {/* Personalization */}
-        <div className="editorial-card p-6 space-y-4">
+        <div className="editorial-card p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
             <User className="w-4 h-4 text-[#F5B742]" />
             <h2 className="font-serif text-2xl text-[#F3F4F6]">
@@ -182,8 +241,51 @@ export default function SettingsView({ settings, onUpdateSettings, onResetDemoDa
           </div>
         </div>
 
+        {/* Local-First Data Ownership: Export / Import JSON Backup */}
+        <div className="editorial-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Database className="w-4 h-4 text-[#4ECDC4]" />
+              <h2 className="font-serif text-2xl text-[#F3F4F6]">
+                Local-First Data & Backup
+              </h2>
+            </div>
+            {backupStatus && (
+              <span className="font-mono text-xs text-[#4ECDC4]">
+                {backupStatus}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[#9CA3AF] leading-relaxed">
+            Smriti stores 100% of your journal entries in your browser’s <code className="font-mono text-[#F3F4F6]">localStorage</code> with zero cloud lock-in. Export or restore your entire archive as JSON anytime.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={handleExportJson}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#4ECDC4]/60 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-[#4ECDC4]" />
+              Export All Data (.json)
+            </button>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#F5B742]/60 transition-colors"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#F5B742]" />
+              Import Backup (.json)
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportJson}
+              className="hidden"
+            />
+          </div>
+        </div>
+
         {/* Demo Data Reset */}
-        <div className="editorial-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="editorial-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-[#F3F4F6]">
               Reset Sample Journal Data

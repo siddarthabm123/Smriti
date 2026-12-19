@@ -58,8 +58,15 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
     }
   };
 
+  const handleCitationClick = (sourceId) => {
+    const target = entries.find((e) => e.id === sourceId);
+    if (target && onOpenEntry) {
+      onOpenEntry(target);
+    }
+  };
+
   return (
-    <div className="flex-1 overflow-y-auto px-5 sm:px-8 lg:px-10 py-8">
+    <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-8">
       <div className="max-w-5xl mx-auto space-y-8">
         <div>
           <span className="font-mono text-xs uppercase tracking-widest text-[#4ECDC4]">
@@ -71,13 +78,13 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
         </div>
 
         {/* Natural Language "Ask My Diary" RAG Card */}
-        <div className="editorial-card p-6">
+        <div className="editorial-card p-5 sm:p-6">
           <div className="flex items-center gap-2 mb-2">
             <Sparkles className="w-4 h-4 text-[#F5B742]" />
             <h2 className="font-serif text-2xl text-[#F3F4F6]">Ask My Diary</h2>
           </div>
           <p className="text-xs text-[#9CA3AF] mb-4">
-            Ask open-ended questions grounded in your personal journal history.
+            Ask open-ended questions grounded in your personal journal history. Click any citation chip to jump directly to that entry.
           </p>
 
           <div className="flex flex-wrap gap-2 mb-4">
@@ -97,7 +104,7 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
               e.preventDefault();
               handleAsk();
             }}
-            className="flex gap-2.5"
+            className="flex flex-col sm:flex-row gap-2.5"
           >
             <input
               type="text"
@@ -109,7 +116,7 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
             <button
               type="submit"
               disabled={loadingRag || !question.trim()}
-              className="px-4 py-2.5 rounded-xl bg-[#F5B742] text-[#0F1115] font-semibold text-xs flex items-center gap-2 hover:bg-[#f7c564] disabled:opacity-40"
+              className="px-4 py-2.5 rounded-xl bg-[#F5B742] text-[#0F1115] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#f7c564] disabled:opacity-40 shrink-0"
             >
               {loadingRag ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -120,31 +127,43 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
             </button>
           </form>
 
-          {ragResponse && (
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-4 p-4 rounded-xl bg-[#0F1115] border border-[#262B36]"
-            >
-              <p className="text-sm text-[#F3F4F6] whitespace-pre-line leading-relaxed">
-                {ragResponse.answer}
-              </p>
-              {ragResponse.sources?.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[#262B36]">
-                  <span className="font-mono text-[10px] uppercase text-[#9CA3AF]">
-                    Sources:
-                  </span>
-                  {ragResponse.sources.map((src) => (
-                    <span
-                      key={src.id}
-                      className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#171A21] border border-[#262B36] text-[#4ECDC4]"
-                    >
-                      {formatReadableDate(src.date)} • {src.title}
+          {loadingRag ? (
+            <div className="mt-4 p-4 rounded-xl bg-[#0F1115] border border-[#262B36] space-y-2.5">
+              <div className="h-3.5 w-3/4 rounded skeleton-shimmer" />
+              <div className="h-3.5 w-full rounded skeleton-shimmer" />
+              <div className="h-3.5 w-2/3 rounded skeleton-shimmer" />
+            </div>
+          ) : (
+            ragResponse && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4 p-4 rounded-xl bg-[#0F1115] border border-[#262B36]"
+              >
+                <p className="text-sm text-[#F3F4F6] whitespace-pre-line leading-relaxed">
+                  {ragResponse.answer}
+                </p>
+                {ragResponse.sources?.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[#262B36]">
+                    <span className="font-mono text-[10px] uppercase text-[#9CA3AF]">
+                      Grounded Citations:
                     </span>
-                  ))}
-                </div>
-              )}
-            </motion.div>
+                    {ragResponse.sources.map((src) => (
+                      <button
+                        key={src.id}
+                        onClick={() => handleCitationClick(src.id)}
+                        className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[#171A21] border border-[#262B36] text-[#4ECDC4] hover:border-[#4ECDC4] hover:bg-[#4ECDC4]/10 transition-colors inline-flex items-center gap-1"
+                        title={`Open "${src.title}"`}
+                      >
+                        <span>[{formatReadableDate(src.date)}]</span>
+                        <span className="hidden sm:inline text-[#9CA3AF]">· {src.title}</span>
+                        <ArrowUpRight className="w-3 h-3" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            )
           )}
         </div>
 

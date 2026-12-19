@@ -13,6 +13,27 @@ import { motion } from 'framer-motion';
 import { generateWeeklyDigest } from '../services/aiEngine';
 import { formatReadableDate } from '../data/seedEntries';
 
+function DigestSkeleton() {
+  return (
+    <div className="editorial-card p-6 sm:p-8 mb-8 space-y-5">
+      <div className="flex justify-between pb-4 border-b border-[#262B36]">
+        <div className="h-3 w-48 rounded skeleton-shimmer" />
+        <div className="h-3 w-32 rounded skeleton-shimmer" />
+      </div>
+      <div className="h-8 w-3/4 rounded skeleton-shimmer" />
+      <div className="space-y-2.5">
+        <div className="h-3.5 w-full rounded skeleton-shimmer" />
+        <div className="h-3.5 w-full rounded skeleton-shimmer" />
+        <div className="h-3.5 w-4/5 rounded skeleton-shimmer" />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="h-28 rounded-xl skeleton-shimmer" />
+        <div className="h-28 rounded-xl skeleton-shimmer" />
+      </div>
+    </div>
+  );
+}
+
 export default function AISummariesView({
   entries,
   settings,
@@ -82,7 +103,7 @@ ${(weeklyDigest.openLoops || []).map((t) => `- [ ] ${t}`).join('\n')}
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 
   return (
-    <div className="flex-1 overflow-y-auto px-5 sm:px-8 lg:px-10 py-8">
+    <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-8 print-container">
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-7 no-print">
           <div>
@@ -138,8 +159,10 @@ ${(weeklyDigest.openLoops || []).map((t) => `- [ ] ${t}`).join('\n')}
           </div>
         )}
 
-        {/* Weekly Digest Editorial Card */}
-        {weeklyDigest ? (
+        {/* Weekly Digest Editorial Card or Shimmer */}
+        {loading ? (
+          <DigestSkeleton />
+        ) : weeklyDigest ? (
           <motion.article
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

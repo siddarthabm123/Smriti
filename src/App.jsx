@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Cpu } from 'lucide-react';
 import NavRail from './components/NavRail';
 import WritingDesk from './components/WritingDesk';
 import CompanionDrawer from './components/CompanionDrawer';
@@ -49,6 +50,9 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
+  const isLiveMode =
+    settings.aiMode === 'live' && Boolean(settings.geminiApiKey?.trim());
+
   useEffect(() => {
     saveEntries(entries);
   }, [entries]);
@@ -57,7 +61,7 @@ export default function App() {
     saveSettings(settings);
   }, [settings]);
 
-  const upsertDraftIntoEntries = (updatedDraft) => {
+  const upsertDraftIntoEntries = useCallback((updatedDraft) => {
     setEntries((prev) => {
       const idx = prev.findIndex((e) => e.id === updatedDraft.id);
       const record = {
@@ -75,7 +79,7 @@ export default function App() {
       }
       return [record, ...prev];
     });
-  };
+  }, []);
 
   const handleSaveEntry = () => {
     if (!draft.content.trim()) return;
@@ -84,7 +88,8 @@ export default function App() {
     setTimeout(() => setSavedFeedback(false), 2000);
   };
 
-  const handleGenerateSummary = async () => {
+  const handleGenerateSummary = useCallback(async () => {
+    if (isSummarizing || draft.content.trim().length < 12) return;
     setSummaryError('');
     setIsSummarizing(true);
     try {
@@ -99,7 +104,27 @@ export default function App() {
     } finally {
       setIsSummarizing(false);
     }
-  };
+  }, [draft, isSummarizing, settings, upsertDraftIntoEntries]);
+
+  // Global Keyboard Shortcuts: Ctrl/Cmd + K -> Search & Memory, Ctrl/Cmd + Enter -> Summarize
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setActiveTab('search');
+      } else if (e.key === 'Enter') {
+        if (activeTab === 'today' && draft.content.trim().length >= 12) {
+          e.preventDefault();
+          handleGenerateSummary();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTab, draft.content, handleGenerateSummary]);
 
   const handleLoadInEditor = (entry) => {
     setDraft(entry);
@@ -117,6 +142,24 @@ export default function App() {
   const handleSaveWeeklyDigest = (digest) => {
     setWeeklyDigest(digest);
     saveWeeklyDigest(digest);
+  };
+
+  const handleImportBackup = (backup) => {
+    if (Array.isArray(backup.entries) && backup.entries.length > 0) {
+      setEntries(backup.entries);
+      setDraft(backup.entries[0]);
+    }
+    if (backup.weeklyDigest) {
+      setWeeklyDigest(backup.weeklyDigest);
+      saveWeeklyDigest(backup.weeklyDigest);
+    }
+    if (backup.settings) {
+      setSettings((prev) => ({
+        ...prev,
+        ...backup.settings,
+        geminiApiKey: prev.geminiApiKey, // preserve existing key if any
+      }));
+    }
   };
 
   const handleResetDemoData = () => {
@@ -140,125 +183,147 @@ export default function App() {
       />
 
       {/* Zone 2 & 3: Center Canvas (+ Right AI Companion Drawer on Today's Entry) */}
-      <main className="flex-1 min-w-0 flex pt-14 lg:pt-0 h-screen overflow-hidden">
-        <AnimatePresence mode="wait">
-          {activeTab === 'today' && (
-            <motion.div
-              key="today"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="flex-1 flex min-w-0 h-full"
-            >
-              <WritingDesk
-                draft={draft}
-                onChangeDraft={setDraft}
-                onSaveEntry={handleSaveEntry}
-                onGenerateSummary={handleGenerateSummary}
-                isSummarizing={isSummarizing}
-                settings={settings}
-                savedFeedback={savedFeedback}
-                onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
-              />
-              <CompanionDrawer
-                draft={draft}
-                summary={draft.summary}
-                onGenerateSummary={handleGenerateSummary}
-                isSummarizing={isSummarizing}
-                summaryError={summaryError}
-                mobileOpen={mobileDrawerOpen}
-                onCloseMobile={() => setMobileDrawerOpen(false)}
-              />
-            </motion.div>
-          )}
+      <main className="flex-1 min-w-0 flex flex-col pt-14 lg:pt-0 min-h-screen lg:h-screen lg:overflow-hidden relative">
+        {/* Floating Mode Badge (Desktop Top-Right inside main area) */}
+        <div className="hidden lg:flex items-center justify-end gap-2 px-6 pt-4 pb-0 shrink-0 no-print">
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-mono border transition-all backdrop-blur-md ${
+              isLiveMode
+                ? 'bg-[#4ECDC4]/10 border-[#4ECDC4]/40 text-[#4ECDC4] hover:bg-[#4ECDC4]/20'
+                : 'bg-[#F5B742]/10 border-[#F5B742]/35 text-[#F5B742] hover:bg-[#F5B742]/20'
+            }`}
+            title="Click to configure Smart Demo Mode or Gemini Live Mode"
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            <span>{isLiveMode ? 'Gemini Live Active' : 'Demo Mode Active'}</span>
+          </button>
+        </div>
 
-          {activeTab === 'timeline' && (
-            <motion.div
-              key="timeline"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="flex-1 flex min-w-0 h-full"
-            >
-              <ActivityTimeline
-                entries={entries}
-                onLoadInEditor={handleLoadInEditor}
-                onDeleteEntry={handleDeleteEntry}
-              />
-            </motion.div>
-          )}
+        <div className="flex-1 flex min-w-0 min-h-0">
+          <AnimatePresence mode="wait">
+            {activeTab === 'today' && (
+              <motion.div
+                key="today"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="flex-1 flex min-w-0 h-full"
+              >
+                <WritingDesk
+                  draft={draft}
+                  onChangeDraft={setDraft}
+                  onSaveEntry={handleSaveEntry}
+                  onGenerateSummary={handleGenerateSummary}
+                  isSummarizing={isSummarizing}
+                  settings={settings}
+                  savedFeedback={savedFeedback}
+                  onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+                />
+                <CompanionDrawer
+                  draft={draft}
+                  summary={draft.summary}
+                  onGenerateSummary={handleGenerateSummary}
+                  isSummarizing={isSummarizing}
+                  summaryError={summaryError}
+                  mobileOpen={mobileDrawerOpen}
+                  onCloseMobile={() => setMobileDrawerOpen(false)}
+                />
+              </motion.div>
+            )}
 
-          {activeTab === 'summaries' && (
-            <motion.div
-              key="summaries"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="flex-1 flex min-w-0 h-full"
-            >
-              <AISummariesView
-                entries={entries}
-                settings={settings}
-                weeklyDigest={weeklyDigest}
-                onSaveWeeklyDigest={handleSaveWeeklyDigest}
-              />
-            </motion.div>
-          )}
+            {activeTab === 'timeline' && (
+              <motion.div
+                key="timeline"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="flex-1 flex min-w-0 h-full"
+              >
+                <ActivityTimeline
+                  entries={entries}
+                  onLoadInEditor={handleLoadInEditor}
+                  onDeleteEntry={handleDeleteEntry}
+                />
+              </motion.div>
+            )}
 
-          {activeTab === 'analytics' && (
-            <motion.div
-              key="analytics"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="flex-1 flex min-w-0 h-full"
-            >
-              <BentoDashboard
-                entries={entries}
-                settings={settings}
-                onOpenWeeklyDigest={() => setActiveTab('summaries')}
-              />
-            </motion.div>
-          )}
+            {activeTab === 'summaries' && (
+              <motion.div
+                key="summaries"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="flex-1 flex min-w-0 h-full"
+              >
+                <AISummariesView
+                  entries={entries}
+                  settings={settings}
+                  weeklyDigest={weeklyDigest}
+                  onSaveWeeklyDigest={handleSaveWeeklyDigest}
+                />
+              </motion.div>
+            )}
 
-          {activeTab === 'search' && (
-            <motion.div
-              key="search"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="flex-1 flex min-w-0 h-full"
-            >
-              <SearchMemoryView
-                entries={entries}
-                settings={settings}
-                onOpenEntry={handleLoadInEditor}
-              />
-            </motion.div>
-          )}
+            {activeTab === 'analytics' && (
+              <motion.div
+                key="analytics"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="flex-1 flex min-w-0 h-full"
+              >
+                <BentoDashboard
+                  entries={entries}
+                  settings={settings}
+                  onOpenWeeklyDigest={() => setActiveTab('summaries')}
+                  onOpenEntry={handleLoadInEditor}
+                />
+              </motion.div>
+            )}
 
-          {activeTab === 'settings' && (
-            <motion.div
-              key="settings"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="flex-1 flex min-w-0 h-full"
-            >
-              <SettingsView
-                settings={settings}
-                onUpdateSettings={setSettings}
-                onResetDemoData={handleResetDemoData}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+            {activeTab === 'search' && (
+              <motion.div
+                key="search"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="flex-1 flex min-w-0 h-full"
+              >
+                <SearchMemoryView
+                  entries={entries}
+                  settings={settings}
+                  onOpenEntry={handleLoadInEditor}
+                />
+              </motion.div>
+            )}
+
+            {activeTab === 'settings' && (
+              <motion.div
+                key="settings"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="flex-1 flex min-w-0 h-full"
+              >
+                <SettingsView
+                  settings={settings}
+                  entries={entries}
+                  weeklyDigest={weeklyDigest}
+                  onUpdateSettings={setSettings}
+                  onImportBackup={handleImportBackup}
+                  onResetDemoData={handleResetDemoData}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </main>
     </div>
   );
