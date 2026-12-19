@@ -359,7 +359,7 @@ export default function WritingDesk({
               {/* Quick Summarize Trigger on mobile/tablet */}
               <button
                 onClick={onGenerateSummary}
-                disabled={isSummarizing || draft.content.trim().length < 12}
+                disabled={isSummarizing || draft.content.trim().length === 0}
                 className="xl:hidden flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[#F5B742] text-[#0F1115] hover:bg-[#f7c564] disabled:opacity-40 transition-all"
               >
                 {isSummarizing ? (

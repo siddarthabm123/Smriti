@@ -54,18 +54,54 @@ export default function BentoDashboard({
   const [qaResult, setQaResult] = useState(null);
   const [qaLoading, setQaLoading] = useState(false);
 
-  // 1. Executive metrics
+  // 1. True 7-Day Executive Summary metrics & synthesis
   const metrics = useMemo(() => {
-    const count = entries.length || 1;
+    const cutoffIso = daysAgoISO(6);
+    const weekEntries = entries.filter((e) => e.date >= cutoffIso);
+    const pool = weekEntries.length > 0 ? weekEntries : entries;
+    const count = pool.length || 1;
+
     const avgEnergy = (
-      entries.reduce((acc, e) => acc + (e.summary?.energyScore || 7), 0) / count
+      pool.reduce((acc, e) => acc + (e.summary?.energyScore || 7), 0) / count
     ).toFixed(1);
-    const totalWords = entries.reduce(
+
+    const totalWords = pool.reduce(
       (acc, e) => acc + (e.content ? e.content.trim().split(/\s+/).length : 0),
       0
     );
-    const latest = [...entries].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-    return { count: entries.length, avgEnergy, totalWords, latest };
+
+    const focusHours = {};
+    pool.forEach((e) => {
+      (e.summary?.timeDistribution || []).forEach((d) => {
+        focusHours[d.name] = (focusHours[d.name] || 0) + Number(d.hours || 0);
+      });
+    });
+    const topFocusEntry = Object.entries(focusHours).sort((a, b) => b[1] - a[1])[0];
+    const dominantFocus = topFocusEntry?.[0] || 'Reflection';
+    const dominantHours = topFocusEntry ? topFocusEntry[1].toFixed(1) : '0.0';
+
+    const withEnergy = [...pool].sort(
+      (a, b) => (b.summary?.energyScore || 0) - (a.summary?.energyScore || 0)
+    );
+    const peakDay = withEnergy[0];
+    const lowDay = withEnergy[withEnergy.length - 1];
+
+    const synthesisHeadline = `${dominantFocus}-Led Week Across ${pool.length} Sessions`;
+    const synthesisBody = peakDay
+      ? `Your last 7 days centered on ${dominantFocus} (${dominantHours}h logged) across ${pool.length} captured sessions. Energy peaked on ${formatReadableDate(
+          peakDay.date
+        )} (${peakDay.summary?.energyScore ?? 7}/10) and dipped lowest on ${formatReadableDate(
+          lowDay.date
+        )} (${lowDay.summary?.energyScore ?? 5}/10), averaging ${avgEnergy}/10 overall.`
+      : 'Start logging daily entries to unlock your 7-day pattern synthesis.';
+
+    return {
+      count: pool.length,
+      avgEnergy,
+      totalWords,
+      synthesisHeadline,
+      synthesisBody,
+    };
   }, [entries]);
 
   // 2. Time-Distribution Donut Data
@@ -117,37 +153,54 @@ export default function BentoDashboard({
     return points;
   }, [entries]);
 
-  // 4. Habits & Streaks
+  // 4. Habits & Streaks (normalized to a 7-day weekly target)
   const habits = useMemo(() => {
+    const cutoffIso = daysAgoISO(6);
+    const weekEntries = entries.filter((e) => e.date >= cutoffIso);
+    const uniqueDays = new Set(weekEntries.map((e) => e.date)).size;
+
     const chipCounts = {};
-    entries.forEach((e) => {
+    weekEntries.forEach((e) => {
       (e.chips || []).forEach((c) => {
         chipCounts[c] = (chipCounts[c] || 0) + 1;
       });
     });
+
+    const target = 7;
+    const pct = (n) => Math.min(100, Math.round((n / target) * 100));
+
+    const codingDays = Math.min(target, chipCounts.Coding || 0);
+    const fitnessDays = Math.min(target, chipCounts.Fitness || 0);
+    const reflectionDays = Math.min(target, chipCounts.Reflection || 0);
+    const journalDays = Math.min(target, uniqueDays);
+
     return [
       {
         name: 'Daily Journaling',
-        streak: `${entries.length} days`,
-        progress: Math.min(100, entries.length * 14),
+        count: journalDays,
+        target,
+        progress: pct(journalDays),
         accent: '#F5B742',
       },
       {
         name: 'Deep Coding Blocks',
-        streak: `${chipCounts.Coding || 0} sessions`,
-        progress: Math.min(100, (chipCounts.Coding || 0) * 20),
+        count: codingDays,
+        target,
+        progress: pct(codingDays),
         accent: '#4ECDC4',
       },
       {
         name: 'Movement & Recovery',
-        streak: `${chipCounts.Fitness || 0} sessions`,
-        progress: Math.min(100, (chipCounts.Fitness || 0) * 25),
+        count: fitnessDays,
+        target,
+        progress: pct(fitnessDays),
         accent: '#6EE7B7',
       },
       {
         name: 'Evening Reflection',
-        streak: `${chipCounts.Reflection || 0} logs`,
-        progress: Math.min(100, (chipCounts.Reflection || 0) * 25),
+        count: reflectionDays,
+        target,
+        progress: pct(reflectionDays),
         accent: '#A78BFA',
       },
     ];
@@ -214,11 +267,10 @@ export default function BentoDashboard({
                 </span>
               </div>
               <h2 className="font-serif text-2xl text-[#F3F4F6] mb-2">
-                {metrics.latest?.title || 'Steady Momentum'}
+                {metrics.synthesisHeadline}
               </h2>
               <p className="text-sm text-[#9CA3AF] leading-relaxed mb-5">
-                {metrics.latest?.summary?.tldr?.replace('\n', ' ') ||
-                  'Your entries reflect consistent deep work balanced with mindful recovery.'}
+                {metrics.synthesisBody}
               </p>
             </div>
 
@@ -392,14 +444,23 @@ export default function BentoDashboard({
             </span>
             <div className="space-y-4">
               {habits.map((h) => (
-                <div key={h.name}>
+                <div
+                  key={h.name}
+                  className="group"
+                  title={`${h.count} / ${h.target} days (${h.progress}% of 7-day target)`}
+                >
                   <div className="flex items-center justify-between text-xs mb-1.5">
                     <span className="text-[#F3F4F6] font-medium flex items-center gap-1.5">
                       <Award className="w-3.5 h-3.5" style={{ color: h.accent }} />
                       {h.name}
                     </span>
                     <span className="font-mono text-[11px] text-[#9CA3AF]">
-                      {h.streak}
+                      <span className="group-hover:hidden">
+                        {h.count}/{h.target} days
+                      </span>
+                      <span className="hidden group-hover:inline text-[#F3F4F6]">
+                        {h.count} / {h.target} days ({h.progress}%)
+                      </span>
                     </span>
                   </div>
                   <div className="w-full h-1.5 rounded-full bg-[#0F1115] overflow-hidden">

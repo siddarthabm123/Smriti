@@ -215,7 +215,7 @@ export default function SettingsView({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block">
+            <label className="block sm:col-span-2">
               <span className="font-mono text-[11px] uppercase tracking-wider text-[#9CA3AF] block mb-1.5">
                 Your Name
               </span>
@@ -223,27 +223,27 @@ export default function SettingsView({
                 type="text"
                 value={settings.userName}
                 onChange={(e) => handleChange({ userName: e.target.value })}
-                className="w-full rounded-xl bg-[#0F1115] border border-[#262B36] px-3.5 py-2 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#F5B742]"
+                className="w-full sm:w-72 rounded-xl bg-[#0F1115] border border-[#262B36] px-3.5 py-2 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#F5B742]"
               />
             </label>
 
-            <label className="block">
+            <label className="block sm:col-span-2">
               <span className="font-mono text-[11px] uppercase tracking-wider text-[#9CA3AF] block mb-1.5">
                 Daily Reflection Prompt
               </span>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={settings.dailyPrompt}
                 onChange={(e) => handleChange({ dailyPrompt: e.target.value })}
-                className="w-full rounded-xl bg-[#0F1115] border border-[#262B36] px-3.5 py-2 text-sm text-[#F3F4F6] focus:outline-none focus:border-[#F5B742]"
+                className="w-full rounded-xl bg-[#0F1115] border border-[#262B36] px-3.5 py-2.5 text-sm text-[#F3F4F6] leading-relaxed resize-none focus:outline-none focus:border-[#F5B742]"
               />
             </label>
           </div>
         </div>
 
-        {/* Local-First Data Ownership: Export / Import JSON Backup */}
+        {/* Local-First Data Ownership & Demo Reset */}
         <div className="editorial-card p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-[#4ECDC4]" />
               <h2 className="font-serif text-2xl text-[#F3F4F6]">
@@ -257,22 +257,29 @@ export default function SettingsView({
             )}
           </div>
           <p className="text-xs text-[#9CA3AF] leading-relaxed">
-            Smriti stores 100% of your journal entries in your browser’s <code className="font-mono text-[#F3F4F6]">localStorage</code> with zero cloud lock-in. Export or restore your entire archive as JSON anytime.
+            Smriti stores 100% of your journal entries in your browser’s <code className="font-mono text-[#F3F4F6]">localStorage</code> with zero cloud lock-in. Back up, restore, or reset your sample journal archive anytime.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               onClick={handleExportJson}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#4ECDC4]/60 transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-[#4ECDC4]" />
-              Export All Data (.json)
+              Export Data (.json)
             </button>
             <button
               onClick={() => fileInputRef.current?.click()}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#F5B742]/60 transition-colors"
             >
               <Upload className="w-3.5 h-3.5 text-[#F5B742]" />
-              Import Backup (.json)
+              Import Data (.json)
+            </button>
+            <button
+              onClick={handleReset}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#FF6B6B]/60 hover:text-[#FF6B6B] transition-colors sm:ml-auto"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{resetNotice ? 'Demo Data Restored!' : 'Reset Demo Data'}</span>
             </button>
             <input
               ref={fileInputRef}
@@ -282,25 +289,6 @@ export default function SettingsView({
               className="hidden"
             />
           </div>
-        </div>
-
-        {/* Demo Data Reset */}
-        <div className="editorial-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h3 className="text-sm font-semibold text-[#F3F4F6]">
-              Reset Sample Journal Data
-            </h3>
-            <p className="text-xs text-[#9CA3AF] mt-0.5">
-              Restore the 6 pre-loaded seed entries across the past week.
-            </p>
-          </div>
-          <button
-            onClick={handleReset}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D212B] border border-[#262B36] text-xs font-medium text-[#F3F4F6] hover:border-[#FF6B6B]/60 hover:text-[#FF6B6B] transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>{resetNotice ? 'Demo Data Restored!' : 'Reset Demo Data'}</span>
-          </button>
         </div>
       </div>
     </div>

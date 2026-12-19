@@ -89,7 +89,7 @@ export default function App() {
   };
 
   const handleGenerateSummary = useCallback(async () => {
-    if (isSummarizing || draft.content.trim().length < 12) return;
+    if (isSummarizing || draft.content.trim().length === 0) return;
     setSummaryError('');
     setIsSummarizing(true);
     try {
@@ -116,7 +116,7 @@ export default function App() {
         e.preventDefault();
         setActiveTab('search');
       } else if (e.key === 'Enter') {
-        if (activeTab === 'today' && draft.content.trim().length >= 12) {
+        if (activeTab === 'today' && draft.content.trim().length > 0) {
           e.preventDefault();
           handleGenerateSummary();
         }

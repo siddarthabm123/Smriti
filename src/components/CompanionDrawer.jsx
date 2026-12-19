@@ -104,21 +104,23 @@ export default function CompanionDrawer({
       {/* Primary CTA */}
       <button
         onClick={onGenerateSummary}
-        disabled={isSummarizing || draft.content.trim().length < 12}
-        className="w-full py-2.5 px-3.5 rounded-xl bg-[#F5B742] hover:bg-[#f7c564] text-[#0F1115] font-semibold text-xs sm:text-sm flex items-center justify-between gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-[#F5B742]/10 mb-4"
+        disabled={isSummarizing || draft.content.trim().length === 0}
+        className={`w-full py-2.5 px-3.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all mb-1.5 ${
+          draft.content.trim().length > 0 && !isSummarizing
+            ? 'bg-[#F5B742] hover:bg-[#f7c564] text-[#0F1115] shadow-lg shadow-[#F5B742]/20'
+            : 'bg-[#F5B742]/30 text-[#0F1115]/60 cursor-not-allowed'
+        }`}
       >
-        <span className="flex items-center gap-2 min-w-0 truncate">
-          {isSummarizing ? (
-            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-          ) : (
-            <Sparkles className="w-4 h-4 shrink-0" />
-          )}
-          <span className="truncate">{isSummarizing ? 'Synthesizing...' : 'Generate Daily Summary'}</span>
-        </span>
-        <kbd className="hidden sm:inline-block shrink-0 font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#0F1115]/15 text-[#0F1115]/80">
-          ⌘↵
-        </kbd>
+        {isSummarizing ? (
+          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+        ) : (
+          <Sparkles className="w-4 h-4 shrink-0" />
+        )}
+        <span className="truncate">{isSummarizing ? 'Synthesizing...' : 'Generate Daily Summary'}</span>
       </button>
+      <p className="text-center font-mono text-[10px] text-[#9CA3AF]/80 mb-4">
+        Shortcut: <kbd className="px-1 py-0.5 rounded bg-[#0F1115] border border-[#262B36] text-[#9CA3AF]">Ctrl/Cmd + Enter</kbd>
+      </p>
 
       {summaryError && (
         <div className="mb-4 p-3 rounded-xl bg-[#FF6B6B]/10 border border-[#FF6B6B]/40 text-xs text-[#FF6B6B] flex items-start gap-2">
