@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Mic,
-  MicOff,
+  Square,
   Save,
   Check,
   Sparkles,
@@ -10,10 +10,13 @@ import {
   Loader2,
   PanelRightOpen,
   FlaskConical,
+  Clock,
+  AlertCircle,
+  Lock,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { QUICK_CHIPS } from '../data/seedEntries';
-import { cleanVoiceTranscript } from '../services/aiEngine';
+import { QUICK_CHIPS, formatTimeAMPM } from '../data/seedEntries';
+import { cleanVoiceTranscript, detectFocusAreas } from '../services/aiEngine';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -48,11 +51,16 @@ export default function WritingDesk({
   onOpenMobileDrawer,
 }) {
   const [isRecording, setIsRecording] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
   const [isCleaningVoice, setIsCleaningVoice] = useState(false);
   const [voiceFallbackOpen, setVoiceFallbackOpen] = useState(false);
   const [voiceFallbackText, setVoiceFallbackText] = useState('');
-  const [voiceStatus, setVoiceStatus] = useState('');
+  const [voiceNotice, setVoiceNotice] = useState(null); // { type: 'info'|'error', text }
+  const [manualChipsOverride, setManualChipsOverride] = useState(false);
+
   const recognitionRef = useRef(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
   const wordCount = draft.content.trim()
     ? draft.content.trim().split(/\s+/).length
@@ -77,6 +85,33 @@ export default function WritingDesk({
     });
   })();
 
+  const entryTimeLabel = formatTimeAMPM(draft.createdAt) || 'New Entry';
+
+  // Reset manual override when switching to a different entry
+  useEffect(() => {
+    setManualChipsOverride(false);
+  }, [draft.id]);
+
+  // Automatic Focus Detection (debounced as user stops typing)
+  useEffect(() => {
+    if (manualChipsOverride) return undefined;
+    const text = draft.content || '';
+    if (text.trim().length < 8) return undefined;
+
+    const timer = setTimeout(() => {
+      const detected = detectFocusAreas(text);
+      const current = draftRef.current.chips || [];
+      const same =
+        detected.length === current.length &&
+        detected.every((c, i) => current[i] === c);
+      if (!same) {
+        onChangeDraft({ ...draftRef.current, chips: detected });
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [draft.content, manualChipsOverride, onChangeDraft]);
+
   useEffect(() => {
     return () => {
       if (recognitionRef.current) {
@@ -90,32 +125,39 @@ export default function WritingDesk({
   }, []);
 
   const toggleChip = (chipId) => {
-    const exists = draft.chips.includes(chipId);
+    setManualChipsOverride(true);
+    const exists = (draft.chips || []).includes(chipId);
     const next = exists
       ? draft.chips.filter((c) => c !== chipId)
-      : [...draft.chips, chipId];
+      : [...(draft.chips || []), chipId];
     onChangeDraft({ ...draft, chips: next });
   };
 
   const handleVoiceCleanAndAppend = async (rawText) => {
     if (!rawText.trim()) return;
     setIsCleaningVoice(true);
-    setVoiceStatus('Polishing dictation into clean prose...');
+    setVoiceNotice({ type: 'info', text: 'Polishing dictation with smart punctuation...' });
     try {
       const cleaned = await cleanVoiceTranscript(rawText, settings);
-      const separator = draft.content.trim() ? '\n\n' : '';
+      const cur = draftRef.current;
+      const separator = cur.content.trim() ? '\n\n' : '';
+      const nextContent = `${cur.content.trim()}${separator}${cleaned}`;
+      const detected = manualChipsOverride ? cur.chips : detectFocusAreas(nextContent);
       onChangeDraft({
-        ...draft,
-        content: `${draft.content.trim()}${separator}${cleaned}`,
+        ...cur,
+        content: nextContent,
+        chips: detected,
       });
-      setVoiceStatus('Voice note added');
-      setTimeout(() => setVoiceStatus(''), 2500);
+      setVoiceNotice({ type: 'info', text: 'Voice note added & punctuated' });
+      setTimeout(() => setVoiceNotice(null), 2800);
     } catch {
-      const separator = draft.content.trim() ? '\n\n' : '';
+      const cur = draftRef.current;
+      const separator = cur.content.trim() ? '\n\n' : '';
       onChangeDraft({
-        ...draft,
-        content: `${draft.content.trim()}${separator}${rawText}`,
+        ...cur,
+        content: `${cur.content.trim()}${separator}${rawText}`,
       });
+      setVoiceNotice(null);
     } finally {
       setIsCleaningVoice(false);
     }
@@ -126,6 +168,10 @@ export default function WritingDesk({
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
+      setVoiceNotice({
+        type: 'error',
+        text: 'Live microphone speech-to-text is not supported in this browser. Use the quick transcript cleaner instead.',
+      });
       setVoiceFallbackOpen(true);
       return;
     }
@@ -139,51 +185,69 @@ export default function WritingDesk({
     try {
       const recognition = new SpeechRecognition();
       recognition.lang = 'en-US';
-      recognition.interimResults = false;
+      recognition.interimResults = true;
       recognition.continuous = true;
 
-      let collected = '';
+      let finalCollected = '';
       recognition.onresult = (event) => {
+        let interim = '';
         for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const transcript = event.results[i][0].transcript;
           if (event.results[i].isFinal) {
-            collected += ` ${event.results[i][0].transcript}`;
+            finalCollected += ` ${transcript}`;
+          } else {
+            interim += transcript;
           }
         }
+        setInterimTranscript(interim.trim());
       };
 
-      recognition.onerror = () => {
+      recognition.onerror = (event) => {
         setIsRecording(false);
-        setVoiceFallbackOpen(true);
+        setInterimTranscript('');
+        const msg =
+          event.error === 'not-allowed'
+            ? 'Microphone permission was denied. Allow mic access in browser settings or paste a transcript.'
+            : 'Microphone unavailable right now. You can paste a spoken transcript below.';
+        setVoiceNotice({ type: 'error', text: msg });
       };
 
       recognition.onend = () => {
         setIsRecording(false);
-        if (collected.trim()) {
-          handleVoiceCleanAndAppend(collected.trim());
+        setInterimTranscript('');
+        if (finalCollected.trim()) {
+          handleVoiceCleanAndAppend(finalCollected.trim());
         }
       };
 
       recognitionRef.current = recognition;
+      setVoiceNotice(null);
       recognition.start();
       setIsRecording(true);
-      setVoiceStatus('Listening... click mic again to finish');
     } catch {
       setIsRecording(false);
+      setVoiceNotice({
+        type: 'error',
+        text: 'Could not access microphone. You can still use the transcript cleaner.',
+      });
       setVoiceFallbackOpen(true);
     }
   };
 
   const handleLoadSampleRawDump = () => {
-    onChangeDraft({
-      ...draft,
-      title: 'Messy Thursday — RAG Pipeline, Gym & Viva Prep',
-      chips: ['Coding', 'Study', 'Fitness'],
-      content: `- spent ~3 hrs debugging why the cosine similarity search kept returning random paragraphs, realized i forgot to L2-normalize vectors before dot product!! finally fixed it at 5pm
+    const sampleText = `- spent ~3 hrs debugging why the cosine similarity search kept returning random paragraphs, realized i forgot to L2-normalize vectors before dot product!! finally fixed it at 5pm
 - skipped lunch because of back-to-back compiler lab, felt super drained around 6pm ngl
 - forced myself to do a 35 min run + cold shower -> total mental reset, energy came right back
 - coffee with Aarav, sketched the dark-mode editorial layout & decided on Instrument Serif
 - note to self: never stack heavy paper reading right after 3hr labs
-- todo: finish CIA-3 presentation slides tomorrow morning, email Prof. Nair about dataset rubric, and test localStorage JSON export`,
+- todo: finish CIA-3 presentation slides tomorrow morning, email Prof. Nair about dataset rubric, and test localStorage JSON export`;
+
+    setManualChipsOverride(false);
+    onChangeDraft({
+      ...draft,
+      title: 'Messy Thursday — RAG Pipeline, Gym & Viva Prep',
+      chips: detectFocusAreas(sampleText),
+      content: sampleText,
     });
   };
 
@@ -192,9 +256,15 @@ export default function WritingDesk({
       <div className="max-w-3xl w-full mx-auto">
         {/* Top Editorial Meta Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-          <span className="font-mono text-xs uppercase tracking-widest text-[#9CA3AF]">
-            {entryDateFormatted}
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono text-xs uppercase tracking-widest text-[#9CA3AF]">
+              {entryDateFormatted}
+            </span>
+            <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[#171A21] border border-[#262B36] text-[#F5B742] inline-flex items-center gap-1">
+              <Clock className="w-3 h-3" />
+              {entryTimeLabel}
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             <button
               onClick={handleLoadSampleRawDump}
@@ -214,37 +284,132 @@ export default function WritingDesk({
           </div>
         </div>
 
-        <h1 className="font-serif text-3xl sm:text-4xl text-[#F3F4F6] tracking-tight mb-2">
+        <h1 className="font-serif text-3xl sm:text-4xl text-[#F3F4F6] tracking-tight mb-1.5">
           {getGreeting()}, {settings.userName || 'Friend'}.
         </h1>
-        <p className="text-sm text-[#9CA3AF] mb-6 sm:mb-7 leading-relaxed">
+        <p className="text-sm text-[#9CA3AF] mb-5 leading-relaxed">
           {settings.dailyPrompt}
         </p>
+
+        {/* Voice-First Primary Capture Bar */}
+        <div className="mb-6 p-3.5 rounded-2xl bg-[#171A21] border border-[#262B36] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={handleMicClick}
+              disabled={isCleaningVoice}
+              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 ${
+                isRecording
+                  ? 'bg-[#FF6B6B] text-[#0F1115] shadow-lg shadow-[#FF6B6B]/25'
+                  : 'bg-[#F5B742] hover:bg-[#f7c564] text-[#0F1115] shadow-lg shadow-[#F5B742]/15'
+              }`}
+            >
+              {isCleaningVoice ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : isRecording ? (
+                <Square className="w-3.5 h-3.5 fill-current" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+              <span>
+                {isCleaningVoice
+                  ? 'Polishing Voice...'
+                  : isRecording
+                  ? 'Stop & Clean Voice'
+                  : 'Start Voice Entry'}
+              </span>
+            </button>
+
+            {isRecording ? (
+              <div className="flex items-center gap-2.5 min-w-0">
+                {/* Pulsing Amber Waveform */}
+                <div className="flex items-center gap-1 h-5 shrink-0" aria-hidden="true">
+                  {[0.4, 0.9, 0.6, 1.0, 0.5].map((h, i) => (
+                    <motion.span
+                      key={i}
+                      animate={{ scaleY: [0.35, h, 0.35] }}
+                      transition={{
+                        repeat: Infinity,
+                        duration: 0.75,
+                        delay: i * 0.1,
+                      }}
+                      className="w-1 h-4 rounded-full bg-[#F5B742] origin-center"
+                    />
+                  ))}
+                </div>
+                <span className="text-xs text-[#F3F4F6] truncate">
+                  {interimTranscript || 'Listening... speak naturally'}
+                </span>
+              </div>
+            ) : (
+              <span className="text-xs text-[#9CA3AF] hidden sm:inline">
+                Speak your day — Smriti auto-punctuates & removes filler words.
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setVoiceFallbackOpen(true)}
+            className="text-[11px] font-mono text-[#9CA3AF] hover:text-[#4ECDC4] transition-colors"
+          >
+            Paste Transcript
+          </button>
+        </div>
+
+        {/* Inline Voice Permission / Support Notice */}
+        {voiceNotice && (
+          <div
+            className={`mb-5 p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+              voiceNotice.type === 'error'
+                ? 'bg-[#FF6B6B]/10 border-[#FF6B6B]/40 text-[#FF6B6B]'
+                : 'bg-[#4ECDC4]/10 border-[#4ECDC4]/40 text-[#4ECDC4]'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {voiceNotice.text}
+            </span>
+            {voiceNotice.type === 'error' && (
+              <button
+                onClick={() => setVoiceFallbackOpen(true)}
+                className="font-mono underline shrink-0"
+              >
+                Open Cleaner
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Entry Title */}
         <input
           type="text"
           value={draft.title}
           onChange={(e) => onChangeDraft({ ...draft, title: e.target.value })}
-          placeholder="Give today's entry a headline..."
+          placeholder="Give today's entry a headline (or leave blank to auto-title)..."
           className="w-full bg-transparent font-serif text-2xl sm:text-3xl text-[#F3F4F6] placeholder-[#9CA3AF]/40 focus:outline-none border-b border-[#262B36] focus:border-[#F5B742]/60 pb-3 mb-5 transition-colors"
         />
 
-        {/* Quick-Entry Activity Chips */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-[#9CA3AF] mr-1">
-            Focus:
+        {/* Auto-Detected Focus Chips (Click to Override) */}
+        <div className="flex flex-wrap items-center gap-2 mb-5">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#4ECDC4] flex items-center gap-1 mr-1">
+            <Sparkles className="w-3 h-3" />
+            {manualChipsOverride ? 'Focus (Custom):' : 'Auto-detected Focus:'}
           </span>
           {QUICK_CHIPS.map((chip) => {
-            const active = draft.chips.includes(chip.id);
+            const active = (draft.chips || []).includes(chip.id);
             return (
               <button
                 key={chip.id}
                 onClick={() => toggleChip(chip.id)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-all border ${
+                title={
+                  active
+                    ? 'Auto-detected from your note (click to remove)'
+                    : 'Click to add this focus tag'
+                }
+                className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all border ${
                   active
                     ? 'bg-[#1D212B] text-[#F3F4F6]'
-                    : 'bg-transparent text-[#9CA3AF] border-[#262B36] hover:border-[#3A4152] hover:text-[#F3F4F6]'
+                    : 'bg-transparent text-[#9CA3AF]/60 border-[#262B36]/70 hover:border-[#3A4152] hover:text-[#F3F4F6]'
                 }`}
                 style={
                   active
@@ -272,9 +437,9 @@ export default function WritingDesk({
             onChange={(e) =>
               onChangeDraft({ ...draft, content: e.target.value })
             }
-            rows={12}
-            placeholder="Write freely, paste messy bullet points, or tap the mic for a Voice Quick Dump..."
-            className="w-full bg-transparent text-[#F3F4F6] placeholder-[#9CA3AF]/40 text-[15px] leading-relaxed resize-y focus:outline-none min-h-[240px]"
+            rows={11}
+            placeholder="Write freely about your day—Smriti automatically detects your focus areas, mood, and action items..."
+            className="w-full bg-transparent text-[#F3F4F6] placeholder-[#9CA3AF]/40 text-[15px] leading-relaxed resize-y focus:outline-none min-h-[220px]"
           />
 
           {/* Bottom Desk Telemetry & Actions */}
@@ -308,35 +473,12 @@ export default function WritingDesk({
                 </motion.span>
               </AnimatePresence>
 
-              {voiceStatus && (
-                <span className="font-mono text-[11px] text-[#F5B742]">
-                  {voiceStatus}
-                </span>
-              )}
+              <span className="hidden md:inline-flex items-center gap-1 font-mono text-[10px] text-[#9CA3AF]/70">
+                <Lock className="w-3 h-3" /> Private to your account
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Voice / Quick Dump Mic Button */}
-              <button
-                onClick={handleMicClick}
-                disabled={isCleaningVoice}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium border transition-all ${
-                  isRecording
-                    ? 'bg-[#FF6B6B]/15 border-[#FF6B6B] text-[#FF6B6B] animate-pulse'
-                    : 'bg-[#1D212B] border-[#262B36] text-[#F3F4F6] hover:border-[#F5B742]/50'
-                }`}
-                title="Dictate entry via microphone (or simulated voice dump)"
-              >
-                {isCleaningVoice ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F5B742]" />
-                ) : isRecording ? (
-                  <MicOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Mic className="w-3.5 h-3.5 text-[#F5B742]" />
-                )}
-                <span>{isRecording ? 'Stop Mic' : 'Voice Dump'}</span>
-              </button>
-
               {/* Save Entry */}
               <button
                 onClick={onSaveEntry}
@@ -392,7 +534,7 @@ export default function WritingDesk({
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-serif text-2xl text-[#F3F4F6] flex items-center gap-2">
                   <Wand2 className="w-5 h-5 text-[#F5B742]" />
-                  Voice Quick Dump
+                  Voice Transcript Cleaner
                 </h3>
                 <button
                   onClick={() => setVoiceFallbackOpen(false)}
@@ -402,7 +544,7 @@ export default function WritingDesk({
                 </button>
               </div>
               <p className="text-xs text-[#9CA3AF] mb-4">
-                Browser microphone access isn’t active here—paste or type a messy spoken transcript below (or load a sample), and Smriti will clean filler words into crisp diary prose.
+                Paste or type a messy spoken transcript below (or load a sample), and Smriti will remove filler words and add punctuation.
               </p>
               <textarea
                 value={voiceFallbackText}

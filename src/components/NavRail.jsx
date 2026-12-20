@@ -9,6 +9,8 @@ import {
   Menu,
   X,
   Cpu,
+  LogOut,
+  User,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -29,6 +31,8 @@ export default function NavRail({
   mobileOpen,
   setMobileOpen,
   entryCount,
+  session,
+  onSignOut,
 }) {
   const isLive = aiMode === 'live' && Boolean(hasApiKey?.trim());
 
@@ -103,8 +107,8 @@ export default function NavRail({
         </nav>
       </div>
 
-      {/* Bottom Engine Status */}
-      <div className="px-2 space-y-3">
+      {/* Bottom Engine Status + Active User & Sign Out */}
+      <div className="px-2 space-y-2.5">
         <button
           onClick={() => {
             onSelectTab('settings');
@@ -112,7 +116,7 @@ export default function NavRail({
           }}
           className="w-full text-left p-3 rounded-xl bg-[#171A21] border border-[#262B36] hover:border-[#F5B742]/40 transition-colors"
         >
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-1">
             <span className="font-mono text-[10px] uppercase tracking-wider text-[#9CA3AF] flex items-center gap-1.5">
               <Cpu className="w-3 h-3" /> AI Engine
             </span>
@@ -125,10 +129,36 @@ export default function NavRail({
           <p className="text-xs font-medium text-[#F3F4F6]">
             {isLive ? 'Gemini Live Mode' : 'Smart Demo Mode'}
           </p>
-          <p className="font-mono text-[11px] text-[#9CA3AF] mt-1">
-            {entryCount} entries indexed
+          <p className="font-mono text-[11px] text-[#9CA3AF] mt-0.5">
+            {entryCount} private {entryCount === 1 ? 'entry' : 'entries'}
           </p>
         </button>
+
+        {session && (
+          <div className="p-2.5 rounded-xl bg-[#171A21]/70 border border-[#262B36] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-[#1D212B] border border-[#262B36] flex items-center justify-center text-[#4ECDC4] shrink-0">
+                <User className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#F3F4F6] truncate">
+                  {session.name}
+                </p>
+                <p className="font-mono text-[10px] text-[#9CA3AF] truncate">
+                  {session.isGuest ? 'Guest Demo' : session.email}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={onSignOut}
+              className="p-1.5 rounded-lg text-[#9CA3AF] hover:text-[#FF6B6B] hover:bg-[#1D212B] transition-colors shrink-0"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

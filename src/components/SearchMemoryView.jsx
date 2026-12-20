@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Search, Sparkles, Send, Loader2, Tag, ArrowUpRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { askMyDiary } from '../services/aiEngine';
-import { formatReadableDate } from '../data/seedEntries';
+import { formatReadableDate, formatTimeAMPM } from '../data/seedEntries';
 
 const SUGGESTIONS = [
   'What drained my energy this week?',
@@ -207,7 +207,10 @@ export default function SearchMemoryView({ entries, settings, onOpenEntry }) {
                 className="editorial-card p-5 cursor-pointer group"
               >
                 <div className="flex items-center justify-between text-xs font-mono text-[#9CA3AF] mb-1.5">
-                  <span>{formatReadableDate(entry.date)}</span>
+                  <span>
+                    {formatReadableDate(entry.date)}
+                    {entry.createdAt ? ` · ${formatTimeAMPM(entry.createdAt)}` : ''}
+                  </span>
                   <ArrowUpRight className="w-4 h-4 text-[#9CA3AF] group-hover:text-[#F5B742] transition-colors" />
                 </div>
                 <h3 className="font-serif text-xl text-[#F3F4F6] mb-2">

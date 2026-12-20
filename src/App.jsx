@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cpu } from 'lucide-react';
+import AuthScreen from './components/AuthScreen';
 import NavRail from './components/NavRail';
 import WritingDesk from './components/WritingDesk';
 import CompanionDrawer from './components/CompanionDrawer';
@@ -10,6 +11,7 @@ import AISummariesView from './components/AISummariesView';
 import SearchMemoryView from './components/SearchMemoryView';
 import SettingsView from './components/SettingsView';
 import { daysAgoISO } from './data/seedEntries';
+import { getCurrentSession, signOut } from './utils/auth';
 import {
   loadEntries,
   saveEntries,
@@ -19,7 +21,7 @@ import {
   saveWeeklyDigest,
   resetDemoData,
 } from './utils/storage';
-import { summarizeEntry } from './services/aiEngine';
+import { summarizeEntry, detectFocusAreas } from './services/aiEngine';
 
 function createEmptyDraft() {
   return {
@@ -27,22 +29,21 @@ function createEmptyDraft() {
     date: daysAgoISO(0),
     title: '',
     content: '',
-    chips: ['Coding'],
+    chips: [],
+    createdAt: new Date().toISOString(),
     summary: null,
   };
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('today');
-  const [entries, setEntries] = useState(() => loadEntries());
-  const [settings, setSettings] = useState(() => loadSettings());
-  const [weeklyDigest, setWeeklyDigest] = useState(() => loadWeeklyDigest());
+  const [session, setSession] = useState(() => getCurrentSession());
+  const userId = session?.userId;
 
-  const [draft, setDraft] = useState(() => {
-    const todayIso = daysAgoISO(0);
-    const existingToday = loadEntries().find((e) => e.date === todayIso);
-    return existingToday || createEmptyDraft();
-  });
+  const [activeTab, setActiveTab] = useState('today');
+  const [entries, setEntries] = useState([]);
+  const [settings, setSettings] = useState(() => loadSettings('guest'));
+  const [weeklyDigest, setWeeklyDigest] = useState(null);
+  const [draft, setDraft] = useState(() => createEmptyDraft());
 
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [summaryError, setSummaryError] = useState('');
@@ -50,28 +51,57 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
+  // Load isolated per-user data whenever active session changes
+  useEffect(() => {
+    if (!userId) return;
+    const userEntries = loadEntries(userId);
+    const userSettings = loadSettings(userId, session?.name);
+    const userDigest = loadWeeklyDigest(userId);
+
+    setEntries(userEntries);
+    setSettings(userSettings);
+    setWeeklyDigest(userDigest);
+
+    const todayIso = daysAgoISO(0);
+    const existingToday = userEntries.find((e) => e.date === todayIso);
+    setDraft(existingToday || createEmptyDraft());
+    setActiveTab('today');
+    setSummaryError('');
+  }, [userId, session?.name]);
+
+  // Persist entries & settings strictly under current userId
+  useEffect(() => {
+    if (!userId) return;
+    saveEntries(entries, userId);
+  }, [entries, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    saveSettings(settings, userId);
+  }, [settings, userId]);
+
   const isLiveMode =
     settings.aiMode === 'live' && Boolean(settings.geminiApiKey?.trim());
 
-  useEffect(() => {
-    saveEntries(entries);
-  }, [entries]);
-
-  useEffect(() => {
-    saveSettings(settings);
-  }, [settings]);
-
   const upsertDraftIntoEntries = useCallback((updatedDraft) => {
+    const nowIso = new Date().toISOString();
+    const resolvedChips =
+      updatedDraft.chips?.length > 0
+        ? updatedDraft.chips
+        : detectFocusAreas(updatedDraft.content);
+
+    const record = {
+      ...updatedDraft,
+      chips: resolvedChips,
+      title:
+        updatedDraft.title.trim() ||
+        `Journal Note — ${updatedDraft.date}`,
+      updatedAt: nowIso,
+      createdAt: updatedDraft.createdAt || nowIso,
+    };
+
     setEntries((prev) => {
-      const idx = prev.findIndex((e) => e.id === updatedDraft.id);
-      const record = {
-        ...updatedDraft,
-        title:
-          updatedDraft.title.trim() ||
-          `Journal Note — ${updatedDraft.date}`,
-        updatedAt: new Date().toISOString(),
-        createdAt: updatedDraft.createdAt || new Date().toISOString(),
-      };
+      const idx = prev.findIndex((e) => e.id === record.id);
       if (idx >= 0) {
         const next = [...prev];
         next[idx] = record;
@@ -79,11 +109,13 @@ export default function App() {
       }
       return [record, ...prev];
     });
+    return record;
   }, []);
 
   const handleSaveEntry = () => {
     if (!draft.content.trim()) return;
-    upsertDraftIntoEntries(draft);
+    const saved = upsertDraftIntoEntries(draft);
+    setDraft(saved);
     setSavedFeedback(true);
     setTimeout(() => setSavedFeedback(false), 2000);
   };
@@ -94,9 +126,16 @@ export default function App() {
     setIsSummarizing(true);
     try {
       const result = await summarizeEntry(draft.content, draft.chips, settings);
-      const updated = { ...draft, summary: result };
-      setDraft(updated);
-      upsertDraftIntoEntries(updated);
+      const updated = {
+        ...draft,
+        chips:
+          draft.chips?.length > 0
+            ? draft.chips
+            : result.detectedFocus || detectFocusAreas(draft.content),
+        summary: result,
+      };
+      const saved = upsertDraftIntoEntries(updated);
+      setDraft(saved);
       setSavedFeedback(true);
       setTimeout(() => setSavedFeedback(false), 2000);
     } catch (err) {
@@ -108,6 +147,7 @@ export default function App() {
 
   // Global Keyboard Shortcuts: Ctrl/Cmd + K -> Search & Memory, Ctrl/Cmd + Enter -> Summarize
   useEffect(() => {
+    if (!session) return undefined;
     const onKeyDown = (e) => {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
@@ -124,7 +164,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, draft.content, handleGenerateSummary]);
+  }, [session, activeTab, draft.content, handleGenerateSummary]);
 
   const handleLoadInEditor = (entry) => {
     setDraft(entry);
@@ -141,7 +181,7 @@ export default function App() {
 
   const handleSaveWeeklyDigest = (digest) => {
     setWeeklyDigest(digest);
-    saveWeeklyDigest(digest);
+    if (userId) saveWeeklyDigest(digest, userId);
   };
 
   const handleImportBackup = (backup) => {
@@ -151,23 +191,35 @@ export default function App() {
     }
     if (backup.weeklyDigest) {
       setWeeklyDigest(backup.weeklyDigest);
-      saveWeeklyDigest(backup.weeklyDigest);
+      if (userId) saveWeeklyDigest(backup.weeklyDigest, userId);
     }
     if (backup.settings) {
       setSettings((prev) => ({
         ...prev,
         ...backup.settings,
-        geminiApiKey: prev.geminiApiKey, // preserve existing key if any
+        geminiApiKey: prev.geminiApiKey,
       }));
     }
   };
 
   const handleResetDemoData = () => {
-    const fresh = resetDemoData();
+    const fresh = resetDemoData(userId);
     setEntries(fresh);
     setWeeklyDigest(null);
     setDraft(createEmptyDraft());
   };
+
+  const handleSignOut = () => {
+    signOut();
+    setSession(null);
+    setEntries([]);
+    setWeeklyDigest(null);
+    setDraft(createEmptyDraft());
+  };
+
+  if (!session) {
+    return <AuthScreen onAuthSuccess={setSession} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#0F1115] text-[#F3F4F6] flex flex-col lg:flex-row">
@@ -180,6 +232,8 @@ export default function App() {
         mobileOpen={mobileNavOpen}
         setMobileOpen={setMobileNavOpen}
         entryCount={entries.length}
+        session={session}
+        onSignOut={handleSignOut}
       />
 
       {/* Zone 2 & 3: Center Canvas (+ Right AI Companion Drawer on Today's Entry) */}

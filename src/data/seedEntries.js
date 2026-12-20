@@ -8,7 +8,16 @@ export function daysAgoISO(days) {
   return `${year}-${month}-${day}`;
 }
 
+// Helper to create an ISO timestamp N days ago at a specific local hour & minute
+function daysAgoAtTime(days, hour24, minute) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  d.setHours(hour24, minute, 0, 0);
+  return d.toISOString();
+}
+
 export function formatReadableDate(isoDate) {
+  if (!isoDate) return '';
   const [y, m, d] = isoDate.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   return date.toLocaleDateString('en-US', {
@@ -16,6 +25,26 @@ export function formatReadableDate(isoDate) {
     month: 'short',
     day: 'numeric',
   });
+}
+
+export function formatTimeAMPM(isoTimestamp) {
+  if (!isoTimestamp) return '';
+  const d = new Date(isoTimestamp);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+// Morning: 05:00 AM - 11:59 AM | Afternoon: 12:00 PM - 05:59 PM | Night: 06:00 PM - 04:59 AM
+export function getTimeOfDayZone(isoTimestamp) {
+  const d = isoTimestamp ? new Date(isoTimestamp) : new Date();
+  const hour = Number.isNaN(d.getTime()) ? 12 : d.getHours();
+  if (hour >= 5 && hour < 12) return 'Morning';
+  if (hour >= 12 && hour < 18) return 'Afternoon';
+  return 'Night';
 }
 
 export const QUICK_CHIPS = [
@@ -34,18 +63,18 @@ export const SEED_ENTRIES = [
     title: 'Vector Embeddings & Late-Night Breakthrough',
     content: `Spent 3.5 hours debugging the cosine similarity pipeline for my Gen AI CIA project. At first the retrieval chunks were returning completely off-topic paragraphs because I forgot to normalize the embeddings before dot-product scoring. Once I fixed the L2 normalization, the "Ask My Diary" prototype suddenly started pulling the exact right journal passages.
 
-Had a quick 40-minute evening run around the lake to clear my head — felt like a total reset. Grabbed coffee with a teammate and we sketched out the three-zone editorial UI.
+Had a quick 40-minute evening run around the lake to clear my head — felt like a total reset. Grabbed South Indian filter coffee with Aarav and we sketched out the three-zone editorial UI on a napkin.
 
 Still need to finish the slides for Monday's review and write unit tests for the local-storage fallback.`,
     chips: ['Coding', 'Fitness', 'Social'],
-    createdAt: new Date(Date.now() - 86400000 * 1).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+    createdAt: daysAgoAtTime(1, 21, 35), // Night (09:35 PM)
+    updatedAt: daysAgoAtTime(1, 21, 35),
     summary: {
       tldr: 'Resolved L2 normalization bug in the RAG cosine-similarity pipeline, unlocking accurate diary retrieval.\nBalanced intense coding with a 40-min lake run and UI brainstorming over coffee.',
       wins: [
         'Fixed L2 normalization so semantic diary search returns accurate passages',
         'Completed a 40-minute evening run that restored mental clarity',
-        'Co-designed the 3-zone editorial layout with a teammate',
+        'Co-designed the 3-zone editorial layout with Aarav',
       ],
       learnings: [
         'Unnormalized embeddings silently skew dot-product similarity rankings',
@@ -72,12 +101,12 @@ Still need to finish the slides for Monday's review and write unit tests for the
     title: 'Attention Mechanisms & Study Fatigue',
     content: `Long afternoon reading Vaswani et al. and annotating multi-head self-attention equations for the Neural Networks quiz. The math clicked around 4 PM, especially why scaling by sqrt(d_k) prevents softmax saturation.
 
-Honestly felt pretty drained after back-to-back lectures and two hours of reading. Note to self: do not stack heavy reading blocks right after long lab sessions without a short walk in between.
+Honestly felt pretty drained by 8 PM after back-to-back lectures and two hours of staring at PDFs. Skipped the gym because my lower back felt tight. Note to self: do not stack heavy reading blocks right after 3-hour lab sessions without a 20-minute walk in between.
 
-Need to revise positional encoding derivations tomorrow morning and ask the instructor about the dataset rubric.`,
+Need to revise positional encoding derivations tomorrow morning and email Prof. Nair about the dataset rubric.`,
     chips: ['Study', 'Reflection'],
-    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+    createdAt: daysAgoAtTime(2, 16, 20), // Afternoon (04:20 PM)
+    updatedAt: daysAgoAtTime(2, 16, 20),
     summary: {
       tldr: 'Mastered scaled dot-product attention math for the Neural Networks quiz.\nBack-to-back lectures and dense PDF reading caused noticeable evening fatigue.',
       wins: [
@@ -89,7 +118,7 @@ Need to revise positional encoding derivations tomorrow morning and ask the inst
       ],
       pendingTasks: [
         'Revise positional encoding derivations tomorrow morning',
-        'Ask the instructor about the dataset rubric',
+        'Email Prof. Nair regarding dataset rubric',
       ],
       mood: 'Tired but Accomplished',
       energyScore: 5,
@@ -110,8 +139,8 @@ Spent the afternoon experimenting with typography pairings for Smriti. Tried Int
 
 Idea: Add a "Weekly Digest" export that formats entries like a Sunday editorial newsletter.`,
     chips: ['Fitness', 'Coding', 'Idea'],
-    createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+    createdAt: daysAgoAtTime(3, 8, 15), // Morning (08:15 AM)
+    updatedAt: daysAgoAtTime(3, 8, 15),
     summary: {
       tldr: 'Early 6:45 AM workout fueled high focus all day and yielded a weighted-dips PR.\nLocked in the Warm Dusk Editorial typography pairing (Instrument Serif + Inter).',
       wins: [
@@ -142,10 +171,10 @@ Idea: Add a "Weekly Digest" export that formats entries like a Sunday editorial 
 
 Had a frustrating 1-hour group sync where two teammates hadn't pushed their API mocks yet, which blocked integration testing. Kept calm, documented the exact mock contract in Notion, and moved on to building the Recharts mood trend component instead.
 
-Need to follow up with a teammate about the mock endpoints before Friday.`,
+Need to follow up with Maya on the mock endpoints before Friday.`,
     chips: ['Coding', 'Social', 'Study'],
-    createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+    createdAt: daysAgoAtTime(4, 14, 45), // Afternoon (02:45 PM)
+    updatedAt: daysAgoAtTime(4, 14, 45),
     summary: {
       tldr: 'Implemented strict JSON schema validation for structured LLM outputs during lab.\nNavigated teammate API delays by documenting mock contracts and building Recharts visuals.',
       wins: [
@@ -156,7 +185,7 @@ Need to follow up with a teammate about the mock endpoints before Friday.`,
         'Writing explicit mock contracts prevents repeated integration bottlenecks in group projects',
       ],
       pendingTasks: [
-        'Follow up with a teammate about mock endpoints before Friday',
+        'Follow up with Maya on mock endpoints before Friday',
       ],
       mood: 'Steady & Pragmatic',
       energyScore: 6,
@@ -178,8 +207,8 @@ Reflected on why I procrastinate on big assignments: it's rarely laziness, almos
 
 Planned out next week's milestones: finish Smriti frontend, record voice-to-diary demo, and prep CIA-3 viva notes.`,
     chips: ['Reflection', 'Fitness', 'Idea'],
-    createdAt: new Date(Date.now() - 86400000 * 5).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000 * 5).toISOString(),
+    createdAt: daysAgoAtTime(5, 10, 10), // Morning (10:10 AM)
+    updatedAt: daysAgoAtTime(5, 10, 10),
     summary: {
       tldr: 'Unplugged Sunday with pour-over coffee, mobility work, and deep reading.\nIdentified task ambiguity as the root cause of procrastination and mapped next week’s milestones.',
       wins: [
@@ -206,22 +235,22 @@ Planned out next week's milestones: finish Smriti frontend, record voice-to-diar
   {
     id: 'entry-6',
     date: daysAgoISO(6),
-    title: 'API Rate Limits & Debugging Friction',
-    content: `Got stuck for a while on a CORS and rate-limit issue while testing free-tier inference endpoints. Repeated 429 errors made debugging less productive.
+    title: 'API Rate Limits & Late-Night Debugging Drain',
+    content: `Got stuck for almost two hours on a CORS and rate-limit issue while testing free-tier inference endpoints. Watching 429 errors pile up at 11:30 PM really drained my motivation and pushed my bedtime past 1 AM.
 
 Switched tactics: designed a Dual-Mode AI architecture where a smart local rule-based engine handles instant summaries offline, and Gemini Live Mode plugs in cleanly via a user-supplied key. That way the classroom demo can never fail because of Wi-Fi or quota limits!
 
-Remind myself tomorrow: take a break when external API debugging stops being productive.`,
+Remind myself tomorrow: never debug external APIs past 11 PM.`,
     chips: ['Coding', 'Reflection'],
-    createdAt: new Date(Date.now() - 86400000 * 6).toISOString(),
-    updatedAt: new Date(Date.now() - 86400000 * 6).toISOString(),
+    createdAt: daysAgoAtTime(6, 23, 40), // Night (11:40 PM)
+    updatedAt: daysAgoAtTime(6, 23, 40),
     summary: {
-      tldr: 'Repeated 429 rate-limit errors made external API debugging unproductive.\nPivoted to a resilient Dual-Mode AI architecture (Local Demo + Live Gemini) for reliable demos.',
+      tldr: 'Late-night 429 rate-limit debugging caused severe energy drain and pushed sleep past 1 AM.\nPivoted to a resilient Dual-Mode AI architecture (Local Demo + Live Gemini) for reliable demos.',
       wins: [
         'Architected resilient Dual-Mode AI engine so classroom demos work 100% offline',
       ],
       learnings: [
-        'Taking a break when debugging stalls can make it easier to return with a fresh perspective',
+        'External API debugging past 11 PM yields diminishing returns and hurts next-day recovery',
         'Graceful offline fallbacks are essential for live academic project demos',
       ],
       pendingTasks: [
@@ -253,7 +282,7 @@ export const DEFAULT_SETTINGS = {
   aiMode: 'demo', // 'demo' | 'live'
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
-  userName: 'Journaler',
+  userName: 'Siddharth',
   dailyPrompt: 'What moved the needle today, and what drained or restored your energy?',
   autoSummarize: true,
 };

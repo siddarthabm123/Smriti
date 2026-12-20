@@ -1,75 +1,90 @@
 import { DEFAULT_SETTINGS, SEED_ENTRIES } from '../data/seedEntries';
 
-const KEYS = {
-  ENTRIES: 'smriti_entries_v1',
-  SETTINGS: 'smriti_settings_v1',
-  WEEKLY_DIGEST: 'smriti_weekly_digest_v1',
-};
+function userKeys(userId = 'guest') {
+  return {
+    ENTRIES: `smriti_user_${userId}_entries`,
+    SETTINGS: `smriti_user_${userId}_settings`,
+    WEEKLY_DIGEST: `smriti_user_${userId}_weekly_digest`,
+  };
+}
 
-export function loadEntries() {
+export function loadEntries(userId = 'guest') {
+  const keys = userKeys(userId);
   try {
-    const raw = localStorage.getItem(KEYS.ENTRIES);
+    const raw = localStorage.getItem(keys.ENTRIES);
     if (!raw) {
-      localStorage.setItem(KEYS.ENTRIES, JSON.stringify(SEED_ENTRIES));
-      return SEED_ENTRIES;
+      // Only seed demo entries for the Guest/Demo user; private accounts start fresh
+      const initial = userId === 'guest' ? SEED_ENTRIES : [];
+      localStorage.setItem(keys.ENTRIES, JSON.stringify(initial));
+      return initial;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED_ENTRIES;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return SEED_ENTRIES;
+    return userId === 'guest' ? SEED_ENTRIES : [];
   }
 }
 
-export function saveEntries(entries) {
+export function saveEntries(entries, userId = 'guest') {
+  const keys = userKeys(userId);
   try {
-    localStorage.setItem(KEYS.ENTRIES, JSON.stringify(entries));
+    localStorage.setItem(keys.ENTRIES, JSON.stringify(entries));
   } catch (e) {
     console.error('Failed to persist entries:', e);
   }
 }
 
-export function loadSettings() {
+export function loadSettings(userId = 'guest', defaultName) {
+  const keys = userKeys(userId);
+  const base = {
+    ...DEFAULT_SETTINGS,
+    ...(defaultName ? { userName: defaultName } : {}),
+  };
   try {
-    const raw = localStorage.getItem(KEYS.SETTINGS);
+    const raw = localStorage.getItem(keys.SETTINGS);
     if (!raw) {
-      localStorage.setItem(KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
-      return DEFAULT_SETTINGS;
+      localStorage.setItem(keys.SETTINGS, JSON.stringify(base));
+      return base;
     }
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    return { ...base, ...JSON.parse(raw) };
   } catch {
-    return DEFAULT_SETTINGS;
+    return base;
   }
 }
 
-export function saveSettings(settings) {
+export function saveSettings(settings, userId = 'guest') {
+  const keys = userKeys(userId);
   try {
-    localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+    localStorage.setItem(keys.SETTINGS, JSON.stringify(settings));
   } catch (e) {
     console.error('Failed to persist settings:', e);
   }
 }
 
-export function loadWeeklyDigest() {
+export function loadWeeklyDigest(userId = 'guest') {
+  const keys = userKeys(userId);
   try {
-    const raw = localStorage.getItem(KEYS.WEEKLY_DIGEST);
+    const raw = localStorage.getItem(keys.WEEKLY_DIGEST);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-export function saveWeeklyDigest(digest) {
+export function saveWeeklyDigest(digest, userId = 'guest') {
+  const keys = userKeys(userId);
   try {
-    localStorage.setItem(KEYS.WEEKLY_DIGEST, JSON.stringify(digest));
+    localStorage.setItem(keys.WEEKLY_DIGEST, JSON.stringify(digest));
   } catch (e) {
     console.error('Failed to persist weekly digest:', e);
   }
 }
 
-export function resetDemoData() {
+export function resetDemoData(userId = 'guest') {
+  const keys = userKeys(userId);
   try {
-    localStorage.setItem(KEYS.ENTRIES, JSON.stringify(SEED_ENTRIES));
-    localStorage.removeItem(KEYS.WEEKLY_DIGEST);
+    localStorage.setItem(keys.ENTRIES, JSON.stringify(SEED_ENTRIES));
+    localStorage.removeItem(keys.WEEKLY_DIGEST);
     return SEED_ENTRIES;
   } catch {
     return SEED_ENTRIES;

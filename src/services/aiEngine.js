@@ -243,14 +243,79 @@ function demoSummarize(text, chips = []) {
 // ============================================================================
 // Public AI Engine API
 // ============================================================================
+const FOCUS_RULES = {
+  Coding: [
+    'code', 'coding', 'debug', 'debugging', 'api', 'react', 'pipeline', 'vector',
+    'embedding', 'embeddings', 'json', 'script', 'git', 'ui', 'frontend', 'backend',
+    'css', 'tailwind', 'vite', 'bug', '429', 'cors', 'schema', 'recharts', 'function',
+    'deploy', 'vercel', 'test', 'tests', 'rag', 'llm', 'prompt',
+  ],
+  Study: [
+    'study', 'studying', 'lecture', 'lectures', 'quiz', 'exam', 'paper', 'papers',
+    'read', 'reading', 'notes', 'math', 'viva', 'rubric', 'assignment', 'chapter',
+    'chapters', 'course', 'professor', 'prof', 'lab', 'labs', 'revision', 'revise',
+    'attention', 'transformer', 'transformers', 'neural', 'compiler',
+  ],
+  Fitness: [
+    'run', 'running', 'gym', 'workout', 'mobility', 'stretch', 'stretching', 'dips',
+    'cardio', 'walk', 'walking', 'push-pull', 'weights', 'lift', 'lifting', 'yoga',
+    'shower', 'exercise', 'jog', 'steps', 'lake',
+  ],
+  Social: [
+    'coffee', 'friend', 'friends', 'team', 'teammate', 'teammates', 'sync', 'group',
+    'dinner', 'lunch', 'talk', 'chat', 'met', 'meeting', 'call', 'aarav', 'maya',
+    'family', 'hangout',
+  ],
+  Idea: [
+    'idea', 'ideas', 'sketch', 'sketched', 'prototype', 'brainstorm', 'concept',
+    'design', 'typography', 'layout', 'feature', 'roadmap', 'milestone', 'milestones',
+    'plan', 'planned', 'architecture', 'vision', 'invent',
+  ],
+  Reflection: [
+    'reflect', 'reflected', 'reflection', 'mindset', 'journal', 'procrastinate',
+    'procrastination', 'feel', 'felt', 'feeling', 'sleep', 'bedtime', 'tired',
+    'drained', 'fatigue', 'calm', 'grateful', 'gratitude', 'note to self', 'reset',
+    'energy', 'motivation', 'overwhelmed', 'remind myself',
+  ],
+};
+
+export function detectFocusAreas(text = '') {
+  const lower = text.toLowerCase();
+  if (!lower.trim()) return [];
+
+  const scores = Object.entries(FOCUS_RULES).map(([area, keywords]) => {
+    let score = 0;
+    keywords.forEach((kw) => {
+      // Word-boundary match for short words, substring for multi-word
+      if (kw.includes(' ')) {
+        if (lower.includes(kw)) score += 2;
+      } else {
+        const rx = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+        if (rx.test(lower)) score += 1;
+      }
+    });
+    return { area, score };
+  });
+
+  const matched = scores
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((s) => s.area);
+
+  return matched.length > 0 ? matched : ['Reflection'];
+}
+
 export async function summarizeEntry(text, chips = [], settings) {
   if (!text || text.trim().length < 12) {
     throw new Error('Please write at least a couple of sentences before summarising.');
   }
 
+  const autoFocus = chips?.length > 0 ? chips : detectFocusAreas(text);
+
   if (settings?.aiMode === 'live' && settings?.geminiApiKey?.trim()) {
     const prompt = `You are Smriti, a calm, insightful personal diary assistant.
-Analyze the following diary entry and activity tags (${chips.join(', ') || 'none'}).
+Analyze the following diary entry and activity tags (${autoFocus.join(', ') || 'auto-detect'}).
 Return ONLY valid JSON matching this exact schema:
 {
   "tldr": "Exactly 2 concise editorial sentences separated by \\n",
@@ -259,6 +324,7 @@ Return ONLY valid JSON matching this exact schema:
   "pendingTasks": ["string", ...],
   "mood": "2-3 word mood label",
   "energyScore": 1-10 integer,
+  "detectedFocus": ["Coding"|"Study"|"Fitness"|"Social"|"Idea"|"Reflection"],
   "tags": ["#tag1", "#tag2", "#tag3"],
   "timeDistribution": [{"name": "Coding|Study|Fitness|Social|Idea|Reflection", "hours": number}]
 }
@@ -275,6 +341,11 @@ ${text}
       expectJson: true,
     });
 
+    const detectedFocus =
+      Array.isArray(result.detectedFocus) && result.detectedFocus.length > 0
+        ? result.detectedFocus
+        : detectFocusAreas(text);
+
     return {
       tldr: result.tldr || 'Summary generated.',
       wins: Array.isArray(result.wins) ? result.wins : [],
@@ -282,16 +353,21 @@ ${text}
       pendingTasks: Array.isArray(result.pendingTasks) ? result.pendingTasks : [],
       mood: result.mood || 'Reflective',
       energyScore: Number(result.energyScore) || 7,
+      detectedFocus,
       tags: Array.isArray(result.tags) ? result.tags : [],
       timeDistribution: Array.isArray(result.timeDistribution)
         ? result.timeDistribution
-        : estimateTimeDistribution(text, chips),
+        : estimateTimeDistribution(text, detectedFocus),
     };
   }
 
   // Simulate realistic AI processing latency in demo mode
   await new Promise((r) => setTimeout(r, 550));
-  return demoSummarize(text, chips);
+  const summary = demoSummarize(text, autoFocus);
+  return {
+    ...summary,
+    detectedFocus: autoFocus,
+  };
 }
 
 export async function cleanVoiceTranscript(rawTranscript, settings) {

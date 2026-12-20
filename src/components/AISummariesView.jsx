@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { generateWeeklyDigest } from '../services/aiEngine';
-import { formatReadableDate } from '../data/seedEntries';
+import { formatReadableDate, formatTimeAMPM } from '../data/seedEntries';
 
 function DigestSkeleton() {
   return (
@@ -254,7 +254,10 @@ ${(weeklyDigest.openLoops || []).map((t) => `- [ ] ${t}`).join('\n')}
             {summarizedEntries.map((e) => (
               <div key={e.id} className="editorial-card p-5">
                 <div className="flex items-center justify-between text-xs font-mono text-[#9CA3AF] mb-1.5">
-                  <span>{formatReadableDate(e.date)}</span>
+                  <span>
+                    {formatReadableDate(e.date)}
+                    {e.createdAt ? ` · ${formatTimeAMPM(e.createdAt)}` : ''}
+                  </span>
                   <span className="text-[#F5B742]">
                     Energy {e.summary.energyScore}/10
                   </span>
